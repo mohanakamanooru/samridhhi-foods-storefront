@@ -59,3 +59,113 @@ if($('edStart') && $('edEnd')){
 }
 c.title=$('edTitle').value;c.text=$('edText').value;c.cta=$('edCTA').value;c.collection=$('edCol').value;c.image=Number($('edImg').value);try{localStorage.setItem('samridhhi-campaigns-v1',JSON.stringify(campaigns))}catch{}renderHero();$('overlay').classList.remove('open')}}
 navigation();renderHero();render();restart();
+
+
+// Storefront navigation and merchandising enhancements.
+const shopGroups = [
+ ['Fresh produce', ['Fresh produce'], 0],
+ ['Rice & grains', ['Rice & grains'], 1],
+ ['Dal & flour', ['Dal & pulses','Flour'], 8],
+ ['Spices & pickles', ['Spices','Pickles'], 2],
+ ['Snacks & sweets', ['Snacks & sweets'], 3],
+ ['Pantry & drinks', ['Oils & ghee','Tea & coffee','Nuts & dried fruits'], 7],
+ ['Pooja essentials', ['Pooja'], 9]
+];
+items.push(['Sankranti Celebration Bundle','Bundles','4 items',21.99,23.76,1,true,['Sankranti']]);
+function makeButton(label, action, cls='') {
+ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.className=cls; b.onclick=action; return b;
+}
+function closeMenus() {
+ document.querySelectorAll('.shop-group[open]').forEach(d=>d.open=false);
+ document.querySelector('.nav-groups')?.classList.remove('expanded');
+ document.querySelector('.menu-toggle')?.setAttribute('aria-expanded','false');
+}
+function browseCategory(c) {closeMenus(); go(c);}
+const navRoot=$('nav');
+navRoot.innerHTML='';
+const menuToggle=makeButton('☰ Shop categories',()=>{
+ const open=navGroups.classList.toggle('expanded'); menuToggle.setAttribute('aria-expanded',String(open));
+},'menu-toggle');
+menuToggle.setAttribute('aria-expanded','false');
+const navGroups=document.createElement('div'); navGroups.className='nav-groups';
+navRoot.append(menuToggle,navGroups);
+navGroups.append(makeButton('All products',()=>browseCategory('All'),'nav-direct'));
+shopGroups.forEach(([name,sub])=>{
+ const d=document.createElement('details');d.className='shop-group';
+ const s=document.createElement('summary');s.textContent=name+' ▾';d.append(s);
+ const panel=document.createElement('div');panel.className='group-menu';
+ sub.forEach(c=>panel.append(makeButton(c,()=>browseCategory(c))));
+ d.append(panel);d.addEventListener('toggle',()=>{if(d.open) document.querySelectorAll('.shop-group').forEach(other=>{if(other!==d)other.open=false})});
+ navGroups.append(d);
+});
+navGroups.append(makeButton('Offers',()=>browseCategory('Offers'),'nav-offers'));
+navGroups.append(makeButton('Student specials',()=>browseCategory('Student essentials'),'nav-direct'));
+document.addEventListener('click',e=>{if(!navRoot.contains(e.target))closeMenus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus()});
+const catRoot=$('cats');catRoot.innerHTML='';catRoot.classList.add('curated-cats');
+const groupPanel=document.createElement('div');groupPanel.className='category-panel';groupPanel.hidden=true;catRoot.after(groupPanel);
+shopGroups.forEach(([name,sub,art])=>{
+ const b=makeButton('',()=>{
+  if(sub.length===1){groupPanel.hidden=true;browseCategory(sub[0]);return}
+  groupPanel.innerHTML='';groupPanel.hidden=false;
+  const title=document.createElement('strong');title.textContent='Browse '+name;groupPanel.append(title);
+  sub.forEach(c=>groupPanel.append(makeButton(c,()=>{groupPanel.hidden=true;browseCategory(c)},'category-chip')));
+  groupPanel.append(makeButton('Close',()=>{groupPanel.hidden=true},'category-chip'));
+ },'cat');
+ const img=document.createElement('img');img.src=P[art];img.alt='';
+ const label=document.createElement('b');label.textContent=name;b.append(img,label);catRoot.append(b);
+});
+const seasonalSection=document.querySelector('.campaign').closest('section');
+const featureArea=document.createElement('section');featureArea.className='section bundle-feature';
+featureArea.innerHTML='<div class="bundle-copy"><span class="pill">SEASONAL BUNDLE</span><h2>Sankranti Celebration Bundle</h2><p>Rice, jaggery, sesame and ghee in one four-item bundle.</p><p class="bundle-price"><strong>£21.99</strong> <del>£23.76</del> <span>Save £1.77</span></p></div>';
+const bundleAction=makeButton('Add bundle to basket',()=>{basket['Sankranti Celebration Bundle']=(basket['Sankranti Celebration Bundle']||0)+1;updateCart()},'primary');
+featureArea.querySelector('.bundle-copy').append(bundleAction);
+const bundleImage=document.createElement('img');bundleImage.src=H[2];bundleImage.alt='Sankranti rice, jaggery and sesame food styling';featureArea.append(bundleImage);seasonalSection.after(featureArea);
+function changeQty(name,delta){basket[name]=Math.max(0,(basket[name]||0)+delta);if(!basket[name])delete basket[name];updateCart()}
+function quantityControl(a){
+ const n=basket[a[0]]||0;
+ if(!a[6]){const b=makeButton('Out of stock',()=>{},'add');b.disabled=true;return b}
+ if(!n)return makeButton('Add to basket',()=>changeQty(a[0],1),'add');
+ const wrap=document.createElement('div');wrap.className='qty-control';
+ const minus=makeButton('−',()=>changeQty(a[0],-1));minus.setAttribute('aria-label','Remove one '+a[0]);
+ const count=document.createElement('span');count.textContent=String(n);count.setAttribute('aria-live','polite');
+ const plus=makeButton('+',()=>changeQty(a[0],1));plus.setAttribute('aria-label','Add one '+a[0]);wrap.append(minus,count,plus);return wrap;
+}
+function decorate(card,a){
+ const old=card.querySelector('.add,.qty-control');if(old)old.replaceWith(quantityControl(a));
+ const img=card.querySelector('img');if(img){img.alt=a[0];img.loading='lazy';if(a[1]==='Bundles')img.src=H[2]}
+}
+const originalRender=render;
+render=function(){originalRender();$('grid').querySelectorAll('.product').forEach(card=>{const a=items.find(i=>i[0]===card.querySelector('h3')?.textContent);if(a)decorate(card,a)})};
+function featuredCard(a){
+ const card=document.createElement('article');card.className='product';
+ const img=document.createElement('img');img.src=P[a[5]];img.alt=a[0];img.loading='lazy';card.append(img);
+ if(a[4]){const badge=document.createElement('span');badge.className='badge offer';badge.textContent='Save '+Math.round((1-a[3]/a[4])*100)+'%';card.append(badge)}
+ const d=document.createElement('div');d.className='details';
+ const h=document.createElement('h3');h.textContent=a[0];
+ const size=document.createElement('span');size.className='muted';size.textContent=a[2];
+ const price=document.createElement('div');price.className='price';price.textContent='£'+a[3].toFixed(2);
+ if(a[4]){const was=document.createElement('del');was.textContent='£'+a[4].toFixed(2);price.append(was)}
+ const stock=document.createElement('span');stock.className='stock';stock.textContent='● In stock';
+ d.append(h,size,price,stock,quantityControl(a));card.append(d);return card;
+}
+const featuredSections=[];
+function addFeature(title,description,predicate,action){
+ const sec=document.createElement('section');sec.className='section featured-section';
+ const head=document.createElement('div');head.className='sectionhead';
+ const copy=document.createElement('div');const h=document.createElement('h2');h.textContent=title;const p=document.createElement('p');p.className='muted';p.textContent=description;copy.append(h,p);
+ head.append(copy,makeButton('View all →',action,'link'));
+ const grid=document.createElement('div');grid.className='grid';sec.append(head,grid);$('shop').before(sec);featuredSections.push({grid,predicate});
+}
+addFeature('Special offers','Selected products with savings shown.',a=>a[4]>0&&a[1]!=='Bundles',()=>browseCategory('Offers'));
+addFeature('Fresh produce','Explore fruit and vegetables when available.',a=>a[1]==='Fresh produce',()=>browseCategory('Fresh produce'));
+function renderFeatured(){featuredSections.forEach(({grid,predicate})=>{grid.replaceChildren(...items.filter(a=>a[6]&&predicate(a)).slice(0,4).map(featuredCard))})}
+const originalUpdateCart=updateCart;
+updateCart=function(){originalUpdateCart();render();renderFeatured();updateBasketBar()};
+const basketBar=document.createElement('div');basketBar.className='basket-summary';basketBar.hidden=true;
+const basketText=document.createElement('strong');basketBar.append(basketText,makeButton('View basket',()=>showCart(),'primary'));document.body.append(basketBar);
+function updateBasketBar(){let count=0,total=0;Object.entries(basket).forEach(([name,n])=>{count+=n;total+=(items.find(a=>a[0]===name)?.[3]||0)*n});basketBar.hidden=!count;basketText.textContent=count+' items · £'+total.toFixed(2)}
+const mobileNav=document.createElement('nav');mobileNav.className='mobile-shortcuts';mobileNav.setAttribute('aria-label','Quick navigation');
+mobileNav.append(makeButton('Home',()=>window.scrollTo({top:0,behavior:'smooth'})),makeButton('Categories',()=>catRoot.scrollIntoView({behavior:'smooth',block:'start'})),makeButton('Search',()=>{$('search').focus();window.scrollTo({top:0,behavior:'smooth'})}),makeButton('Basket',()=>showCart()));document.body.append(mobileNav);
+const footer=document.querySelector('.foot .wrap');footer.innerHTML='<strong>Samridhhi Foods</strong><div class="footer-links"><a href="https://samridhhifoods.co.uk/shipping-information/">Shipping information</a><a href="https://samridhhifoods.co.uk/contact-us/">Contact us</a><a href="https://samridhhifoods.co.uk/privacy-policy/">Privacy policy</a></div><p>Storefront preview · Basket and prices are illustrative.</p>';
+render();renderFeatured();updateBasketBar();
